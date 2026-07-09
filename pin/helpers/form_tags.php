@@ -32,49 +32,4 @@ function get_value(string $field, mixed $default = ''): mixed
 }
 
 
-function csrf_token_name(): string
-{
-    return '_csrf_token';
-}
 
-function csrf_token(): string
-{
-    if (!session_has(csrf_token_name())) {
-        session_set(csrf_token_name(), bin2hex(random_bytes(32)));
-    }
-
-    $token = session_get(csrf_token_name());
-    if (!is_string($token) || $token === '') {
-        $token = bin2hex(random_bytes(32));
-        session_set(csrf_token_name(), $token);
-    }
-
-    return $token;
-}
-
-function csrf_field_tag(): string
-{
-    return "<input type='hidden' name='" . html(csrf_token_name()) . "' value='" . html(csrf_token()) . "' />\r\n";
-}
-
-function csrf_meta_tag(): string
-{
-    return "<meta name='csrf-token' content='" . html(csrf_token()) . "'>\r\n";
-}
-
-function csrf_check(?string $token = null): bool
-{
-    if ($token === null) {
-        $token = request_post(csrf_token_name(), 'string');
-    }
-
-    $stored = session_get(csrf_token_name());
-    return is_string($stored) && is_string($token) && hash_equals($stored, $token);
-}
-
-function csrf_protect()
-{
-    if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !csrf_check()) {
-        throw new Exception('Invalid CSRF token', 403);
-    }
-}

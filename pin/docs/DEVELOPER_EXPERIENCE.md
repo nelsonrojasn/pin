@@ -22,12 +22,12 @@ class ContactPage {
 }
 ```
 
-## El Sistema de URLs Ofuscadas
+## El Sistema de URLs Limpias
 
-A diferencia de otros frameworks, Pin Zero no expone las rutas en la URL. 
+A diferencia de otros frameworks pesados, Pin Zero expone rutas legibles directamente en la URL.
 
-- **Visible en el navegador:** `index.php?r=AQD234... (Hash AES-256)`
-- **Interno:** `page=contact&action=index`
+- **Estructura en el navegador:** `index.php/page/action/slug`
+- **Ejemplo:** `index.php/contact/index`
 
 Para generar enlaces, usa siempre el helper `url()`:
 
@@ -44,7 +44,7 @@ Para generar enlaces, usa siempre el helper `url()`:
 load_view('user/profile', ['name' => 'Nelson', 'role' => 'Admin']);
 
 // En pin/views/user/profile.phtml
-<p>Nombre: <?php echo html($name); ?></p>
+<p>Nombre: <?php echo h($name); ?></p>
 ```
 
 ## Inicializadores

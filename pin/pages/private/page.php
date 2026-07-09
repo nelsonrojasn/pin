@@ -19,7 +19,6 @@ class PagePage
 
 	public function update()
 	{
-		csrf_protect();
 	}
 }
 

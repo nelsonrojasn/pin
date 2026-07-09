@@ -2,25 +2,24 @@
 <h1>Page#edit</h1>
 <?php load_partial("flash") ?>
 <form action="<?= url("page", "update") ?>" method="post">
-    <?= csrf_field_tag(); ?>
     <div>
         <label for="titulo">Título</label>
-        <input type="text" name="titulo" id="titulo" value="<?= html(get_value("titulo")) ?>" />
+        <input type="text" name="titulo" id="titulo" value="<?= h(get_value("titulo")) ?>" />
     </div>
     <div>
         <label for="cuerpo">Cuerpo</label>
-        <textarea name="cuerpo" id="cuerpo"><?= html(get_value("cuerpo")) ?></textarea>
+        <textarea name="cuerpo" id="cuerpo"><?= h(get_value("cuerpo")) ?></textarea>
     </div>
     <div>
         <label for="credit_card">Tarjeta</label>
         <select name="credit_card" id="credit_card">
-            <option value=""><?= html("Seleccione") ?></option>
+            <option value=""><?= h("Seleccione") ?></option>
             <?php 
             $selected_card = get_value("credit_card");
             foreach (["VISA", "MasterCard"] as $card): 
                 $selected = ($selected_card === $card) ? " selected" : "";
             ?>
-                <option value="<?= html($card) ?>"<?= $selected ?>><?= html($card) ?></option>
+                <option value="<?= h($card) ?>"<?= $selected ?>><?= h($card) ?></option>
             <?php endforeach; ?>
         </select>
     </div>

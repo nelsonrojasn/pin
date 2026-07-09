@@ -26,25 +26,9 @@ $id = request_get('id', 'int');
 
 ## Salida Segura (XSS)
 
-Para mostrar datos en las vistas (`.phtml`), usa siempre la función `html()` para escapar caracteres especiales:
+Para mostrar datos en las vistas (`.phtml`), usa siempre la función `h()` para escapar caracteres especiales:
 
 ```php
 <!-- En tu vista -->
-<h1>Hola, <?php echo html($user_name); ?></h1>
+<h1>Hola, <?php echo h($user_name); ?></h1>
 ```
-
-## Protección CSRF
-
-Pin Zero protege tus formularios de ataques de falsificación de petición en sitios cruzados.
-
-1. **En el formulario:**
-   ```php
-   <form method="POST" action="...">
-       <?php echo csrf_field_tag(); ?>
-       <!-- ... -->
-   </form>
-   ```
-2. **En la acción del Page:**
-   ```php
-   csrf_protect(); // Lanza una excepción 403 si el token es inválido
-   ```

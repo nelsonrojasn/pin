@@ -1,4 +1,4 @@
 <?php if(session_has('flash')):?>
-	<span style="color: green"><?= html(session_get('flash')) ?></span>
+	<span style="color: green"><?= h(session_get('flash')) ?></span>
     <?php session_delete("flash");?>
 <?php endif;?>

@@ -6,8 +6,7 @@ require PIN_PATH . 'libs' . DS . 'db.php';
 // Load session functions
 require PIN_PATH . 'libs' . DS . 'session.php';
 
-// Load cipher functions (encryption/decryption)
-require PIN_PATH . 'libs' . DS . 'cipher.php';
+
 
 // Load request functions
 require PIN_PATH . 'libs' . DS . 'request.php';
@@ -53,7 +52,6 @@ function load_helper(string $helper)
 function redirect_to(string $url)
 {
     $base = defined('PUBLIC_PATH') ? PUBLIC_PATH : '/';
-    session_set('_pin_bypass_limit', true);
     header('Location: ' . $base . ltrim($url, '/'), true, 302);
     exit;
 }
@@ -105,45 +103,17 @@ set_exception_handler(function(\Throwable $e) {
 // Enrutador principal (Evolución a POO)
 function route(string $url)
 {
-    // 0. Rate Limiting Inteligente
-    $bypass = session_get('_pin_bypass_limit');
-    session_delete('_pin_bypass_limit');
-
-    $last_request = session_get('_pin_last_req') ?? 0;
-    $current_time = microtime(true);
-    if (!$bypass && defined('RATE_LIMIT_MS') && RATE_LIMIT_MS > 0) {
-        if (($current_time - $last_request) < (RATE_LIMIT_MS / 1000)) {
-            throw new Exception('Demasiadas peticiones. Por favor, espere un momento.', 429);
-        }
-    }
-
     $allowed_pages = require PIN_PATH . 'config' . DS . 'routes.php';
-    $r_param = request_get('r', 'string');
 
-    // 1. RESOLUCIÓN: Determinamos qué quiere el usuario (Cifrado o Home)
-    if (!empty($r_param)) {
-        try {
-            list($page, $action, $parameters) = parse_url_hash($r_param);
-        } catch (Exception $e) {
-            throw new Exception("404 - El recurso solicitado no existe.", 404);
-        }
-    } elseif ($url === '' || $url === '/') {
-        // Escudo de contrabando: si no es 'r' ni '/', no se permiten parámetros $_GET sueltos
-        if (count($_GET) > 0) {
-            throw new Exception("404 - El recurso solicitado no existe.", 404);
-        }
-        $page = 'default';
-        $action = 'index';
-        $parameters = [];
-    } else {
-        throw new Exception("404 - El recurso solicitado no existe.", 404);
-    }
+    // Resolver ruta usando PATH_INFO limpio: /page/action/param1/param2...
+    $parts = explode('/', trim($url, '/'));
+    $page = !empty($parts[0]) ? $parts[0] : 'default';
+    $action = !empty($parts[1]) ? $parts[1] : 'index';
+    $parameters = array_slice($parts, 2);
 
-    // 2. VALIDACIÓN DE CONFIGURACIÓN
     $config = $allowed_pages[$page] ?? throw new Exception("404 - El recurso solicitado no existe.", 404);
     $is_private = (($config['type'] ?? 'public') === 'private');
 
-    // 3. SEGURIDAD DE ACCESO Y ARCHIVO
     if ($is_private) {
         if (session_get('is_logged_in') === null) {
             session_set('flash', 'Acceso restringido. Por favor, inicie sesión.');
@@ -155,17 +125,11 @@ function route(string $url)
         }
     }
 
-    // Solo actualizamos el timestamp si pasamos los filtros de seguridad y no hubo redirección
-    session_set('_pin_last_req', $current_time);
-
     $file = PIN_PATH . 'pages' . DS . ($is_private ? 'private' . DS : '') . $page . '.php';
     if (!file_exists($file)) {
         throw new Exception("404 - El recurso solicitado no existe.", 404);
     }
 
-    // 4. REHIDRATACIÓN: Limpieza total de $_GET inyectando solo lo validado
-    $_GET = array_merge(['page' => $page, 'action' => $action], $parameters);
-    
     require_once $file;
     $class_name = ucfirst($page) . 'Page';
     if (!class_exists($class_name)) {
@@ -173,14 +137,7 @@ function route(string $url)
     }
     
     $page_object = new $class_name();
-    
-    try {
-        // Reflection nos sirve de validador de métodos públicos y sanitizador implícito
-        $reflection = new ReflectionMethod($page_object, $action);
-        if (!$reflection->isPublic()) {
-            throw new Exception("403 - Acción no permitida", 403);
-        }
-    } catch (ReflectionException $e) {
+    if (!method_exists($page_object, $action)) {
         throw new Exception("404 - El recurso solicitado no existe.", 404);
     }
     
@@ -188,5 +145,5 @@ function route(string $url)
         $page_object->page_initializer();
     }
     
-    return $page_object->$action();
+    return $page_object->$action(...$parameters);
 }

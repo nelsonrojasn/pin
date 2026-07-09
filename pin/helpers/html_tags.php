@@ -8,12 +8,11 @@
  */
 function asset(string $path)
 {
-    // Tu lógica actual: directo al grano y sanitizado para HTML
-    return PUBLIC_PATH . html($path);
+    return PUBLIC_PATH . h($path);
 }
 
 /**
- * Genera una URL cifrada para Pin Zero
+ * Genera una URL limpia para Pin Zero
  * 
  * @param string $page Nombre de la página
  * @param string $action Acción (default: index)
@@ -22,8 +21,17 @@ function asset(string $path)
  */
 function url(string $page, string $action = 'index', ?array $parameters = null): string
 {
-    // Usa encrypt_url() de request.php para encriptar la URL
-    $encrypted = encrypt_url($page, $action, $parameters ?? []);
-    // Sin rewrite, apuntamos explícitamente a index.php para garantizar compatibilidad
-    return PUBLIC_PATH . 'index.php?r=' . $encrypted;
+    $slug = '';
+    $query_parts = [];
+    if ($parameters) {
+        if (isset($parameters['slug'])) {
+            $slug = '/' . urlencode($parameters['slug']);
+            unset($parameters['slug']);
+        }
+        if (!empty($parameters)) {
+            $query_parts = $parameters;
+        }
+    }
+    $query = !empty($query_parts) ? '?' . http_build_query($query_parts) : '';
+    return PUBLIC_PATH . "index.php/{$page}/{$action}{$slug}{$query}";
 }

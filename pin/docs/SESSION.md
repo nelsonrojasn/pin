@@ -22,10 +22,6 @@ if ($error) {
 }
 ```
 
-## Seguridad de Sesión
-
-Pin Zero utiliza un sistema de **Rate Limiting** basado en sesiones (`_pin_last_req`) definido en `RATE_LIMIT_MS` (en `settings.php`). Si un usuario hace peticiones demasiado rápido, el sistema lanzará una excepción `429 Too Many Requests`.
-
 ## Autenticación
 
 El sistema de ACL integrado en `libs/acl.php` depende de:
@@ -36,7 +32,6 @@ El sistema de ACL integrado en `libs/acl.php` depende de:
 
 ```php
 public function signin() {
-    csrf_protect(); // Validación de token CSRF
     // ... validación de clave ...
     session_set('is_logged_in', true);
     session_set('user_id', $user['id']);

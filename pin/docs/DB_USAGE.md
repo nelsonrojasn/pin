@@ -81,7 +81,7 @@ Puedes poblar un elemento `<select>` recorriendo los registros directamente con 
 <select name="role_id">
     <option value="">Seleccione un rol</option>
     <?php foreach ($roles as $role): ?>
-        <option value="<?= html($role['id']) ?>"><?= html($role['role_name']) ?></option>
+        <option value="<?= h($role['id']) ?>"><?= h($role['role_name']) ?></option>
     <?php endforeach; ?>
 </select>
 ```

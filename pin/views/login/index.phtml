@@ -2,7 +2,6 @@
 <h1>Iniciar sesión</h1>
 <?php load_partial("flash") ?>
 <form action="<?= url("login", "signin") ?>" method="post">
-<?= csrf_field_tag(); ?>
 <div>
     <label for="email">Email</label>
     <input type="text" name="email" id="email" value="<?= get_value("email", "") ?>" required autofocus />

@@ -9,7 +9,6 @@ class LoginPage
 
 	public function signin()
     {
-        csrf_protect();
 
         $email = request_post('email', 'string');
         $password = request_post('password', 'string');

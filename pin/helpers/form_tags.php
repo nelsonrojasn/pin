@@ -31,47 +31,6 @@ function get_value(string $field, mixed $default = ''): mixed
     return $data;
 }
 
-/**
- * Genera opciones para un select desde un array de base de datos
- * 
- * @param array $data Resultado de db_find_all
- * @param string $show Campo a mostrar
- * @param string $value Campo para el valor
- * @param mixed $selected Valor seleccionado
- * @return string
- */
-function options_for_dbselect(array $data, string $show, string $value, mixed $selected = ''): string
-{
-    $code = "";
-    foreach($data as $item) {
-        $selected_tag = "";
-        if ($selected !== '' && (string)$selected === (string)$item[$value]) {
-            $selected_tag = " selected='selected' ";
-        }
-        $code .= "<option value='" . html($item[$value]) . "'" . $selected_tag . ">" . html($item[$show]) . "</option>\r\n";
-    }
-    return $code;
-}
-
-/**
- * Genera opciones para un select desde un array asociativo
- * 
- * @param array $data Array asociativo [valor => mostrar]
- * @param mixed $selected Valor seleccionado
- * @return string
- */
-function options_for_select(array $data, mixed $selected = ''): string
-{
-    $code = "";
-    foreach($data as $key => $value) {
-        $selected_tag = "";
-        if ($selected !== '' && (string)$selected === (string)$key) {
-            $selected_tag = " selected='selected' ";
-        }
-        $code .= "<option value='" . html($key) . "'" . $selected_tag . ">" . html($value) . "</option>\r\n";
-    }
-    return $code;
-}
 
 function csrf_token_name(): string
 {

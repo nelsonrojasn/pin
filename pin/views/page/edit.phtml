@@ -1,21 +1,30 @@
 <?php load_partial("templates/header")?>
 <h1>Page#edit</h1>
 <?php load_partial("flash") ?>
-<?= form_tag("page/update", 'method="post"'); ?>
-<?= csrf_field_tag(); ?>
-<div>
-    <?= label_tag("titulo", "Título"); ?>
-    <?= text_field_tag("titulo"); ?>
-</div>
-<div>
-    <?= label_tag("cuerpo", "Cuerpo"); ?>
-    <?= text_area_tag("cuerpo"); ?>
-</div>
-<div>
-    <?= label_tag("credit_card", "Tarjeta"); ?>
-    <?= select_tag("credit_card", options_for_select(["VISA", "MasterCard"]), "Seleccione"); ?>
-</div>
-<?= submit_tag("Enviar"); ?>
-<?= link_to("page/show", "Cancelar"); ?>
-<?= end_form_tag(); ?>
+<form action="<?= url("page", "update") ?>" method="post">
+    <?= csrf_field_tag(); ?>
+    <div>
+        <label for="titulo">Título</label>
+        <input type="text" name="titulo" id="titulo" value="<?= html(get_value("titulo")) ?>" />
+    </div>
+    <div>
+        <label for="cuerpo">Cuerpo</label>
+        <textarea name="cuerpo" id="cuerpo"><?= html(get_value("cuerpo")) ?></textarea>
+    </div>
+    <div>
+        <label for="credit_card">Tarjeta</label>
+        <select name="credit_card" id="credit_card">
+            <option value=""><?= html("Seleccione") ?></option>
+            <?php 
+            $selected_card = get_value("credit_card");
+            foreach (["VISA", "MasterCard"] as $card): 
+                $selected = ($selected_card === $card) ? " selected" : "";
+            ?>
+                <option value="<?= html($card) ?>"<?= $selected ?>><?= html($card) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+    <button type="submit">Enviar</button>
+    <a href="<?= url("page", "show") ?>">Cancelar</a>
+</form>
 <?php load_partial("templates/footer")?>

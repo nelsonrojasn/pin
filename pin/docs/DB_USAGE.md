@@ -74,13 +74,14 @@ En caso de crear múltiples registros, existirá un mayor rendimiento si se usa 
 ✅ **Bien:**
 `db_find_all("SELECT * FROM users WHERE name = :name", ['name' => $name])`
 
-## Integración con la Vista
-
-Puedes usar `options_for_dbselect` para llenar select tags directamente desde la base de datos:
+Puedes poblar un elemento `<select>` recorriendo los registros directamente con un bucle nativo de PHP:
 
 ```php
 <?php $roles = db_find_all("SELECT id, role_name FROM roles"); ?>
 <select name="role_id">
-    <?php echo options_for_dbselect($roles, 'role_name', 'id'); ?>
+    <option value="">Seleccione un rol</option>
+    <?php foreach ($roles as $role): ?>
+        <option value="<?= html($role['id']) ?>"><?= html($role['role_name']) ?></option>
+    <?php endforeach; ?>
 </select>
 ```

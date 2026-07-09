@@ -3,8 +3,8 @@
 
 <h3>Slug: <?= $slug;?></h3>
 
-<?= link_to("page/edit", "Ver Formulario de Editar", 'class="btn btn-primary"')?>
+<a href="<?= url("page", "edit") ?>" class="btn btn-primary">Ver Formulario de Editar</a>
 
-<?= link_to("page/show/contactenos", "Contactenos", 'class="btn btn-success"')?>
+<a href="<?= url("page", "show", ["slug" => "contactenos"]) ?>" class="btn btn-success">Contactenos</a>
 
 <?php load_partial("templates/footer")?>

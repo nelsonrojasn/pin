@@ -1,22 +1,5 @@
 <?php
 
-/**
- * javascript_include_tag
- * @param string $src
- * @return string
- */
-function javascript_include_tag($src){
-    return "<script type='text/javascript' src='" . PUBLIC_PATH . html($src) . ".js'></script>\r\n";
-}
-
-/**
- * stylesheet_link
- * @param string $src
- * @return string
- */
-function stylesheet_link($src=''){
-    return "<link rel='stylesheet' type='text/css' href='" . PUBLIC_PATH . html($src) . ".css'/>\r\n";
-}
 
 /**
  * asset

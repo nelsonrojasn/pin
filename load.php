@@ -56,14 +56,11 @@ function redirect_to(string $url)
     exit;
 }
 
-// Autoloader: PascalCase → snake_case
-spl_autoload_register(function($className) {
-    $file = PIN_PATH . 'libs' . DS . strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $className)) . '.php';
-    if (!file_exists($file)) {
-        throw new Exception("Clase no existe: $className ($file)");
-    }
-    require_once $file;
-});
+// Cargar librerías
+function load_lib(string $lib)
+{
+    require_once PIN_PATH . 'libs' . DS . $lib . '.php';
+}
 
 // Manejadores de error y excepción
 set_error_handler(fn($level, $msg, $file, $line) => 

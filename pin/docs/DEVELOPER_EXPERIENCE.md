@@ -51,6 +51,10 @@ load_view('user/profile', ['name' => 'Nelson', 'role' => 'Admin']);
 
 Si tu clase Page tiene un método llamado `page_initializer()`, el enrutador lo ejecutará automáticamente antes de la acción solicitada. Es ideal para cargar modelos o verificar estados comunes a toda la página.
 
-## Autoloading
+## Carga de Librerías
 
-Cualquier clase en `pin/libs/` que siga la convención de nombres será cargada automáticamente. Por ejemplo, `class UserHelper` debería estar en `pin/libs/user_helper.php`.
+Puedes cargar explícitamente cualquier librería de la carpeta `pin/libs/` usando la función `load_lib()`:
+
+```php
+load_lib('validations');
+```

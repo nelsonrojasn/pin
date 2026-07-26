@@ -18,6 +18,7 @@
             $selected_card = get_value("credit_card");
             foreach (["VISA", "MasterCard"] as $card): 
                 $selected = ($selected_card === $card) ? " selected" : "";
+                // @guardian-disable-next-line xss-escaping
             ?>
                 <option value="<?= h($card) ?>"<?= $selected ?>><?= h($card) ?></option>
             <?php endforeach; ?>

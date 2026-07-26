@@ -2,9 +2,9 @@
 define('PIN_START_TIME', microtime(true));
 define('PIN_START_MEM', memory_get_usage());
 
-define('ROOT', dirname(__FILE__)); 
+define('ROOT', dirname(__FILE__));
 define('DS', DIRECTORY_SEPARATOR);
-const PIN_PATH = ROOT . DS . 'pin' . DS;
+const PIN_PATH = __DIR__ . '/../pin' . DS;
 require PIN_PATH . 'config' . DS . 'settings.php';
 
 
@@ -22,5 +22,5 @@ $url = $_SERVER['PATH_INFO'] ?? '/';
 //ini_set("error_reporting", 0);
 //ini_set("display_errors", 0);
 
-require ROOT . DS . "load.php";
+require __DIR__ . '/../load.php';
 route($url);

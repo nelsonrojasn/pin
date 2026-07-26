@@ -1,7 +1,7 @@
 <?php load_partial("templates/header")?>
 <h1>Page#show</h1>
 
-<h3>Slug: <?= $slug;?></h3>
+<h3>Slug: <?= h($slug);?></h3>
 
 <a href="<?= url("page", "edit") ?>" class="btn btn-primary">Ver Formulario de Editar</a>
 

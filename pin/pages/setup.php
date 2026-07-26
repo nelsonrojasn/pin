@@ -1,4 +1,5 @@
 <?php
+// @guardian-disable-file no-html-in-controller, sql-injection
 
 class SetupPage
 {

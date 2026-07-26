@@ -6,6 +6,8 @@
  * Under GPL License.
  */
 
+declare(strict_types=1);
+
 // Terminal colors
 define('COLOR_RED', "\033[0;31m");
 define('COLOR_GREEN', "\033[0;32m");
@@ -16,12 +18,12 @@ define('COLOR_BOLD', "\033[1m");
 define('COLOR_RESET', "\033[0m");
 
 class CodeGuardian {
-    private $projectDir;
-    private $violations = [];
-    private $filesScanned = 0;
+    private string $projectDir;
+    private array $violations = [];
+    private int $filesScanned = 0;
     
     // Severity mapping
-    private $rules = [
+    private array $rules = [
         'naming' => 'ERROR',
         'no-html-in-controller' => 'WARNING',
         'no-db-in-view' => 'ERROR',
@@ -36,11 +38,11 @@ class CodeGuardian {
         'superglobals' => 'WARNING',
     ];
 
-    public function __construct($projectDir) {
+    public function __construct(string $projectDir) {
         $this->projectDir = rtrim($projectDir, DIRECTORY_SEPARATOR);
     }
 
-    public function run(array $cliArgs = []) {
+    public function run(array $cliArgs = []): int {
         $files = [];
 
         if (!empty($cliArgs)) {
@@ -81,7 +83,7 @@ class CodeGuardian {
         return $this->printReport();
     }
 
-    private function findFiles($dir) {
+    private function findFiles(string $dir): array {
         $files = [];
         if (!is_dir($dir)) return $files;
         
@@ -95,7 +97,7 @@ class CodeGuardian {
         return $files;
     }
 
-    private function addViolation($file, $line, $rule, $message) {
+    private function addViolation(string $file, int $line, string $rule, string $message): void {
         $severity = $this->rules[$rule] ?? 'WARNING';
         $this->violations[$file][] = [
             'line' => $line,
@@ -105,7 +107,7 @@ class CodeGuardian {
         ];
     }
 
-    private function analyzeFile($file) {
+    private function analyzeFile(string $file): void {
         $this->filesScanned++;
         $content = @file_get_contents($file);
         if ($content === false) return;
@@ -117,6 +119,22 @@ class CodeGuardian {
         $normalizedPath = str_replace('\\', '/', $relativePath);
         
         // Parse comments for ignore annotations
+        list($fileIgnores, $lineIgnores) = $this->parseIgnoreComments($tokens);
+
+        // Rule Check: Naming Conventions for Page Classes
+        if (strpos($normalizedPath, 'pin/pages/') === 0) {
+            $this->checkNamingConvention($normalizedPath, $tokens, $fileIgnores);
+        }
+
+        $this->analyzeTokens($normalizedPath, $tokens, $fileIgnores, $lineIgnores);
+
+        // Rule Check: settings.php safety parameters
+        if ($normalizedPath === 'pin/config/settings.php') {
+            $this->checkSettingsSafety($normalizedPath, $tokens, $fileIgnores);
+        }
+    }
+
+    private function parseIgnoreComments(array $tokens): array {
         $fileIgnores = [];
         $lineIgnores = [];
         
@@ -142,125 +160,167 @@ class CodeGuardian {
                 }
             }
         }
+        return [$fileIgnores, $lineIgnores];
+    }
 
-        // Rule Check: Naming Conventions for Page Classes
-        if (strpos($normalizedPath, 'pin/pages/') === 0) {
-            $this->checkNamingConvention($normalizedPath, $tokens, $fileIgnores);
-        }
+    private function isIgnored(array $fileIgnores, array $lineIgnores, int $line, string $rule): bool {
+        if (isset($fileIgnores[$rule]) || isset($fileIgnores['all'])) return true;
+        if (isset($lineIgnores[$line][$rule]) || isset($lineIgnores[$line]['all'])) return true;
+        return false;
+    }
 
+    private function analyzeTokens(string $normalizedPath, array $tokens, array $fileIgnores, array $lineIgnores): void {
         $isView = (strpos($normalizedPath, 'pin/views/') === 0 || strpos($normalizedPath, 'pin/partials/') === 0);
         $isPage = (strpos($normalizedPath, 'pin/pages/') === 0);
         $isDbLib = ($normalizedPath === 'pin/libs/db.php');
-
         $tokenCount = count($tokens);
+
         for ($i = 0; $i < $tokenCount; $i++) {
             $token = $tokens[$i];
-            $line = is_array($token) ? $token[2] : 0;
-
-            // Closure helper to check if a rule is ignored for file/line
-            $isIgnored = function($rule) use ($fileIgnores, $lineIgnores, $line) {
-                if (isset($fileIgnores[$rule]) || isset($fileIgnores['all'])) return true;
-                if (isset($lineIgnores[$line][$rule]) || isset($lineIgnores[$line]['all'])) return true;
-                return false;
-            };
-
-            if (is_array($token)) {
-                $id = $token[0];
-                $text = $token[1];
-
-                // Rule Check: No database operations in Views
-                if ($isView && !$isIgnored('no-db-in-view')) {
-                    if ($id === T_STRING && preg_match('/^db_/', $text)) {
-                        $this->addViolation($normalizedPath, $line, 'no-db-in-view', "Database operations are not allowed in views. Found call to '$text()'.");
-                    }
-                }
-
-                // Rule Check: No outputs in Controllers (Pages)
-                if ($isPage && !$isIgnored('no-html-in-controller')) {
-                    if ($id === T_ECHO || $id === T_PRINT || ($id === T_STRING && strtolower($text) === 'printf')) {
-                        $this->addViolation($normalizedPath, $line, 'no-html-in-controller', "Controllers should not output directly. Found '$text'. Use load_view() instead.");
-                    }
-                }
-
-                // Rule Check: No direct PDO instantiation
-                if (!$isDbLib && !$isIgnored('no-raw-pdo')) {
-                    if ($id === T_NEW) {
-                        $next = $this->getNextNonWhitespace($tokens, $i);
-                        if ($next && $next[0] === T_STRING && strtolower($next[1]) === 'pdo') {
-                            $this->addViolation($normalizedPath, $line, 'no-raw-pdo', "Direct PDO instantiations are not allowed outside db.php. Use db_* wrappers.");
-                        }
-                    }
-                }
-
-                // Rule Check: Superglobals usage
-                if (!$isIgnored('superglobals') && $id === T_VARIABLE) {
-                    if (in_array($text, ['$_GET', '$_POST', '$_REQUEST', '$_SESSION'])) {
-                        if ($normalizedPath !== 'index.php' && $normalizedPath !== 'load.php' && strpos($normalizedPath, 'pin/libs/') !== 0) {
-                            $this->addViolation($normalizedPath, $line, 'superglobals', "Avoid direct usage of superglobal '$text'. Use request_post(), request_query() or session_get() wrappers.");
-                        }
-                    }
-                }
-
-                // Rule Check: Weak cryptographical functions
-                if (!$isIgnored('weak-crypto') && $id === T_STRING) {
-                    if (in_array(strtolower($text), ['md5', 'sha1'])) {
-                        $next = $this->getNextNonWhitespace($tokens, $i);
-                        if ($next === '(') {
-                            $this->addViolation($normalizedPath, $line, 'weak-crypto', "Use of weak cryptographic function '$text()'. Use password_hash() instead.");
-                        }
-                    }
-                }
-
-                // Rule Check: Unsafe deserialization
-                if (!$isIgnored('unsafe-deserialization') && $id === T_STRING && strtolower($text) === 'unserialize') {
-                    $next = $this->getNextNonWhitespace($tokens, $i);
-                    if ($next === '(') {
-                        $this->addViolation($normalizedPath, $line, 'unsafe-deserialization', "Unsafe deserialization detected with 'unserialize()'. Use json_decode() instead.");
-                    }
-                }
-
-                // Rule Check: SQL Injection
-                if (!$isIgnored('sql-injection') && $id === T_STRING && preg_match('/^(db_find_all|db_find_first|db_get_scalar|db_exec|db_query)$/', $text)) {
-                    $next = $this->getNextNonWhitespace($tokens, $i);
-                    if ($next === '(') {
-                        $this->checkSqlInjection($normalizedPath, $line, $text, $tokens, $i);
-                    }
-                }
-
-                // Rule Check: Command Injection
-                if (!$isIgnored('command-injection') && $id === T_STRING && preg_match('/^(exec|shell_exec|system|passthru|popen|proc_open)$/', $text)) {
-                    $next = $this->getNextNonWhitespace($tokens, $i);
-                    if ($next === '(') {
-                        $this->checkCommandInjection($normalizedPath, $line, $text, $tokens, $i);
-                    }
-                }
-
-                // Rule Check: SSRF (Server-Side Request Forgery)
-                if (!$isIgnored('ssrf') && $id === T_STRING && preg_match('/^(curl_exec|file_get_contents|fsockopen|pfsockopen)$/', $text)) {
-                    $next = $this->getNextNonWhitespace($tokens, $i);
-                    if ($next === '(') {
-                        $this->checkSsrf($normalizedPath, $line, $text, $tokens, $i);
-                    }
-                }
-
-                // Rule Check: XSS Escaping in views
-                if ($isView && !$isIgnored('xss-escaping')) {
-                    if ($id === T_OPEN_TAG_WITH_ECHO) {
-                        $this->checkXssEscaping($normalizedPath, $line, $tokens, $i);
-                    } elseif ($id === T_ECHO) {
-                        $this->checkXssEscaping($normalizedPath, $line, $tokens, $i);
-                    }
-                }
+            if (!is_array($token)) {
+                continue;
             }
-        }
 
-        // Rule Check: settings.php safety parameters
-        if ($normalizedPath === 'pin/config/settings.php') {
-            $this->checkSettingsSafety($normalizedPath, $tokens, $fileIgnores);
+            $id = $token[0];
+            $text = $token[1];
+            $line = $token[2];
+
+            if ($this->isIgnored($fileIgnores, $lineIgnores, $line, 'all')) {
+                continue;
+            }
+
+            $ctx = [
+                'path' => $normalizedPath,
+                'line' => $line,
+                'id' => $id,
+                'text' => $text,
+                'tokens' => $tokens,
+                'index' => $i,
+                'fileIgnores' => $fileIgnores,
+                'lineIgnores' => $lineIgnores,
+                'isView' => $isView,
+                'isPage' => $isPage,
+                'isDbLib' => $isDbLib
+            ];
+
+            $this->runAllChecks($ctx);
         }
     }
 
-    private function checkNamingConvention($relativePath, $tokens, $fileIgnores) {
+    private function runAllChecks(array $ctx): void {
+        $this->checkDbInView($ctx);
+        $this->checkHtmlInController($ctx);
+        $this->checkRawPdo($ctx);
+        $this->checkSuperglobals($ctx);
+        $this->checkWeakCrypto($ctx);
+        $this->checkUnsafeDeserialization($ctx);
+        $this->checkSqlInjectionRule($ctx);
+        $this->checkCommandInjectionRule($ctx);
+        $this->checkSsrfRule($ctx);
+        $this->checkXssEscapingRule($ctx);
+    }
+
+    private function checkDbInView(array $ctx): void {
+        if ($ctx['isView'] && !$this->isIgnored($ctx['fileIgnores'], $ctx['lineIgnores'], $ctx['line'], 'no-db-in-view')) {
+            if ($ctx['id'] === T_STRING && preg_match('/^db_/', $ctx['text'])) {
+                $this->addViolation($ctx['path'], $ctx['line'], 'no-db-in-view', "Database operations are not allowed in views. Found call to '{$ctx['text']}()'.");
+            }
+        }
+    }
+
+    private function checkHtmlInController(array $ctx): void {
+        if ($ctx['isPage'] && !$this->isIgnored($ctx['fileIgnores'], $ctx['lineIgnores'], $ctx['line'], 'no-html-in-controller')) {
+            if ($ctx['id'] === T_ECHO || $ctx['id'] === T_PRINT || ($ctx['id'] === T_STRING && strtolower($ctx['text']) === 'printf')) {
+                $this->addViolation($ctx['path'], $ctx['line'], 'no-html-in-controller', "Controllers should not output directly. Found '{$ctx['text']}'. Use load_view() instead.");
+            }
+        }
+    }
+
+    private function checkRawPdo(array $ctx): void {
+        if (!$ctx['isDbLib'] && !$this->isIgnored($ctx['fileIgnores'], $ctx['lineIgnores'], $ctx['line'], 'no-raw-pdo')) {
+            if ($ctx['id'] === T_NEW) {
+                $next = $this->getNextNonWhitespace($ctx['tokens'], $ctx['index']);
+                if ($next && $next[0] === T_STRING && strtolower($next[1]) === 'pdo') {
+                    $this->addViolation($ctx['path'], $ctx['line'], 'no-raw-pdo', "Direct PDO instantiations are not allowed outside db.php. Use db_* wrappers.");
+                }
+            }
+        }
+    }
+
+    private function checkSuperglobals(array $ctx): void {
+        if (!$this->isIgnored($ctx['fileIgnores'], $ctx['lineIgnores'], $ctx['line'], 'superglobals') && $ctx['id'] === T_VARIABLE) {
+            if (in_array($ctx['text'], ['$_GET', '$_POST', '$_REQUEST', '$_SESSION'])) {
+                if ($ctx['path'] !== 'index.php' && $ctx['path'] !== 'load.php' && strpos($ctx['path'], 'pin/libs/') !== 0) {
+                    $this->addViolation($ctx['path'], $ctx['line'], 'superglobals', "Avoid direct usage of superglobal '{$ctx['text']}'. Use request_post(), request_query() or session_get() wrappers.");
+                }
+            }
+        }
+    }
+
+    private function checkWeakCrypto(array $ctx): void {
+        if (!$this->isIgnored($ctx['fileIgnores'], $ctx['lineIgnores'], $ctx['line'], 'weak-crypto') && $ctx['id'] === T_STRING) {
+            if (in_array(strtolower($ctx['text']), ['md5', 'sha1'])) {
+                $next = $this->getNextNonWhitespace($ctx['tokens'], $ctx['index']);
+                if ($next === '(') {
+                    $this->addViolation($ctx['path'], $ctx['line'], 'weak-crypto', "Use of weak cryptographic function '{$ctx['text']}()'. Use password_hash() instead.");
+                }
+            }
+        }
+    }
+
+    private function checkUnsafeDeserialization(array $ctx): void {
+        if (!$this->isIgnored($ctx['fileIgnores'], $ctx['lineIgnores'], $ctx['line'], 'unsafe-deserialization')) {
+            if ($ctx['id'] === T_STRING && strtolower($ctx['text']) === 'unserialize') {
+                $next = $this->getNextNonWhitespace($ctx['tokens'], $ctx['index']);
+                if ($next === '(') {
+                    $this->addViolation($ctx['path'], $ctx['line'], 'unsafe-deserialization', "Unsafe deserialization detected with 'unserialize()'. Use json_decode() instead.");
+                }
+            }
+        }
+    }
+
+    private function checkSqlInjectionRule(array $ctx): void {
+        if (!$this->isIgnored($ctx['fileIgnores'], $ctx['lineIgnores'], $ctx['line'], 'sql-injection')) {
+            if ($ctx['id'] === T_STRING && preg_match('/^(db_find_all|db_find_first|db_get_scalar|db_exec|db_query)$/', $ctx['text'])) {
+                $next = $this->getNextNonWhitespace($ctx['tokens'], $ctx['index']);
+                if ($next === '(') {
+                    $this->checkSqlInjection($ctx['path'], $ctx['line'], $ctx['text'], $ctx['tokens'], $ctx['index']);
+                }
+            }
+        }
+    }
+
+    private function checkCommandInjectionRule(array $ctx): void {
+        if (!$this->isIgnored($ctx['fileIgnores'], $ctx['lineIgnores'], $ctx['line'], 'command-injection')) {
+            if ($ctx['id'] === T_STRING && preg_match('/^(exec|shell_exec|system|passthru|popen|proc_open)$/', $ctx['text'])) {
+                $next = $this->getNextNonWhitespace($ctx['tokens'], $ctx['index']);
+                if ($next === '(') {
+                    $this->checkCommandInjection($ctx['path'], $ctx['line'], $ctx['text'], $ctx['tokens'], $ctx['index']);
+                }
+            }
+        }
+    }
+
+    private function checkSsrfRule(array $ctx): void {
+        if (!$this->isIgnored($ctx['fileIgnores'], $ctx['lineIgnores'], $ctx['line'], 'ssrf')) {
+            if ($ctx['id'] === T_STRING && preg_match('/^(curl_exec|file_get_contents|fsockopen|pfsockopen)$/', $ctx['text'])) {
+                $next = $this->getNextNonWhitespace($ctx['tokens'], $ctx['index']);
+                if ($next === '(') {
+                    $this->checkSsrf($ctx['path'], $ctx['line'], $ctx['text'], $ctx['tokens'], $ctx['index']);
+                }
+            }
+        }
+    }
+
+    private function checkXssEscapingRule(array $ctx): void {
+        if ($ctx['isView'] && !$this->isIgnored($ctx['fileIgnores'], $ctx['lineIgnores'], $ctx['line'], 'xss-escaping')) {
+            if ($ctx['id'] === T_OPEN_TAG_WITH_ECHO || $ctx['id'] === T_ECHO) {
+                $this->checkXssEscaping($ctx['path'], $ctx['line'], $ctx['tokens'], $ctx['index']);
+            }
+        }
+    }
+
+    private function checkNamingConvention(string $relativePath, array $tokens, array $fileIgnores): void {
         if (isset($fileIgnores['naming'])) return;
         
         $filename = basename($relativePath);
@@ -308,7 +368,7 @@ class CodeGuardian {
         }
     }
 
-    private function checkSqlInjection($relativePath, $line, $funcName, $tokens, $funcIndex) {
+    private function checkSqlInjection(string $relativePath, int $line, string $funcName, array $tokens, int $funcIndex): void {
         $argsTokens = $this->getFunctionFirstArgumentTokens($tokens, $funcIndex);
         
         $hasConcatenation = false;
@@ -336,7 +396,7 @@ class CodeGuardian {
         }
     }
 
-    private function checkCommandInjection($relativePath, $line, $funcName, $tokens, $funcIndex) {
+    private function checkCommandInjection(string $relativePath, int $line, string $funcName, array $tokens, int $funcIndex): void {
         $argsTokens = $this->getFunctionFirstArgumentTokens($tokens, $funcIndex);
         
         $hasVariable = false;
@@ -363,7 +423,7 @@ class CodeGuardian {
         }
     }
 
-    private function checkSsrf($relativePath, $line, $funcName, $tokens, $funcIndex) {
+    private function checkSsrf(string $relativePath, int $line, string $funcName, array $tokens, int $funcIndex): void {
         $argsTokens = $this->getFunctionFirstArgumentTokens($tokens, $funcIndex);
         
         $hasVariable = false;
@@ -390,7 +450,7 @@ class CodeGuardian {
         }
     }
 
-    private function checkXssEscaping($relativePath, $line, $tokens, $index) {
+    private function checkXssEscaping(string $relativePath, int $line, array $tokens, int $index): void {
         $exprTokens = [];
         $tokenCount = count($tokens);
 
@@ -440,11 +500,11 @@ class CodeGuardian {
         }
 
         if (!$isSafe) {
-            $this->addViolation($normalizedPath = str_replace('\\', '/', $relativePath), $line, 'xss-escaping', "Unescaped dynamic output in view. Wrap variables in h() to prevent XSS.");
+            $this->addViolation(str_replace('\\', '/', $relativePath), $line, 'xss-escaping', "Unescaped dynamic output in view. Wrap variables in h() to prevent XSS.");
         }
     }
 
-    private function checkSettingsSafety($relativePath, $tokens, $fileIgnores) {
+    private function checkSettingsSafety(string $relativePath, array $tokens, array $fileIgnores): void {
         if (isset($fileIgnores['insecure-config'])) return;
 
         $tokenCount = count($tokens);
@@ -513,7 +573,7 @@ class CodeGuardian {
         }
     }
 
-    private function getNextNonWhitespace($tokens, $index) {
+    private function getNextNonWhitespace(array $tokens, int $index): mixed {
         $count = count($tokens);
         for ($j = $index + 1; $j < $count; $j++) {
             $tok = $tokens[$j];
@@ -523,7 +583,7 @@ class CodeGuardian {
         return null;
     }
 
-    private function getFunctionFirstArgumentTokens($tokens, $index) {
+    private function getFunctionFirstArgumentTokens(array $tokens, int $index): array {
         $argsTokens = [];
         $count = count($tokens);
 
@@ -556,7 +616,7 @@ class CodeGuardian {
         return $argsTokens;
     }
 
-    private function getFunctionArguments($tokens, $index) {
+    private function getFunctionArguments(array $tokens, int $index): array {
         $arguments = [];
         $count = count($tokens);
 
@@ -598,7 +658,7 @@ class CodeGuardian {
         return $arguments;
     }
 
-    private function printReport() {
+    private function printReport(): int {
         echo COLOR_BOLD . "\n=============================================\n";
         echo "           PIN ZERO CODE GUARDIAN            \n";
         echo "=============================================\n" . COLOR_RESET;

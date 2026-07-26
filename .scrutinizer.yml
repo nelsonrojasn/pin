@@ -1,0 +1,4 @@
+filter:
+    excluded_paths:
+        - "pin/pages/test_bad_practices.php"
+        - "pin/views/test_bad/*"

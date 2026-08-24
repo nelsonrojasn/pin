@@ -64,30 +64,6 @@ Puedes dirigirte a la documentación en la carpeta `pin/docs` para ejemplos espe
 
 Ver ejemplos detallados, en `pin/docs/DB_USAGE.md`.
 
-## Code Guardian (Análisis Estático)
-
-Para garantizar la adherencia a buenas prácticas de MVC y prevenir vulnerabilidades de seguridad clásicas (OWASP Top 10), **Pin Zero** incluye una herramienta nativa de análisis estático sin dependencias externas llamada **Code Guardian**.
-
-### Cómo Ejecutar
-Corre el siguiente comando desde la raíz del proyecto:
-```bash
-php guardian.php
-```
-
-El script retornará un código de salida `0` si el código cumple con los estándares, o `1` si detecta errores de arquitectura (como base de datos en vistas) o fallos de seguridad (como SQL/Command Injection, XSS o deserialización insegura).
-
-### Ignorar Reglas
-Puedes suprimir advertencias específicas en archivos o líneas puntuales mediante anotaciones en comentarios de PHP:
-
-- **Desactivar una regla para todo el archivo**:
-  ```php
-  // @guardian-disable-file sql-injection, no-html-in-controller
-  ```
-- **Desactivar una regla para la siguiente línea**:
-  ```php
-  // @guardian-disable-next-line xss-escaping
-  echo $variable;
-  ```
 
 ---
 

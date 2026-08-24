@@ -97,20 +97,24 @@ set_exception_handler(function(\Throwable $e) {
     }
 });
 
-// Enrutador principal (Evolución a POO)
-function route(string $url)
+function resolve_route($url) 
 {
-    $allowed_pages = require PIN_PATH . 'config' . DS . 'routes.php';
-
     // Resolver ruta usando PATH_INFO limpio: /page/action/param1/param2...
     $parts = explode('/', trim($url, '/'));
     $page = !empty($parts[0]) ? $parts[0] : 'default';
     $action = !empty($parts[1]) ? $parts[1] : 'index';
     $parameters = array_slice($parts, 2);
 
+    $allowed_pages = require PIN_PATH . 'config' . DS . 'routes.php';
+
     $config = $allowed_pages[$page] ?? throw new Exception("404 - El recurso solicitado no existe.", 404);
     $is_private = (($config['type'] ?? 'public') === 'private');
 
+    return [$page, $action, $parameters, $config, $is_private];
+}
+
+function check_for_access($is_private, $page, $action)
+{
     if ($is_private) {
         if (session_get('is_logged_in') === null) {
             session_set('flash', 'Acceso restringido. Por favor, inicie sesión.');
@@ -121,6 +125,14 @@ function route(string $url)
             redirect_to('/');
         }
     }
+}
+
+// Enrutador principal (Evolución a POO)
+function route(string $url)
+{    
+    [$page, $action, $parameters, $config, $is_private] = resolve_route($url);
+    
+    check_for_access($is_private, $page, $action);
 
     $file = PIN_PATH . 'pages' . DS . ($is_private ? 'private' . DS : '') . $page . '.php';
     if (!file_exists($file)) {

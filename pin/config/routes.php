@@ -1,8 +1,8 @@
 <?php
 
 return  [
-		'default' => ['type' => 'public'],
-		'login' => ['type' => 'public'],
-		'setup' => ['type' => 'public'],
-		'page' => ['type' => 'private']
+		'default' => ['type' => 'public', 'filters' => []],
+		'login' => ['type' => 'public', 'filters' => []],
+		'setup' => ['type' => 'public', 'filters' => []],
+		'page' => ['type' => 'private', 'filters' => ['auth']]
 	];

@@ -99,57 +99,83 @@ set_exception_handler(function(\Throwable $e) {
 
 function resolve_route($url) 
 {
+    static $allowed_pages = null;
+    
+    if ($allowed_pages === null) {
+        $allowed_pages = require PIN_PATH . 'config' . DS . 'routes.php';
+    }
+
     // Resolver ruta usando PATH_INFO limpio: /page/action/param1/param2...
     $parts = explode('/', trim($url, '/'));
     $page = !empty($parts[0]) ? $parts[0] : 'default';
     $action = !empty($parts[1]) ? $parts[1] : 'index';
     $parameters = array_slice($parts, 2);
 
-    $allowed_pages = require PIN_PATH . 'config' . DS . 'routes.php';
+    $route = $allowed_pages[$page] ?? throw new Exception("404 - El recurso solicitado no existe.", 404);
+    $is_private = (($route['type'] ?? 'public') === 'private');
 
-    $config = $allowed_pages[$page] ?? throw new Exception("404 - El recurso solicitado no existe.", 404);
-    $is_private = (($config['type'] ?? 'public') === 'private');
+    $route['page'] = $page;
+    $route['action'] = $action;
+    $route['parameters'] = $parameters;
+    $route['is_private'] = $is_private;
 
-    return [$page, $action, $parameters, $config, $is_private];
+    return $route;
 }
 
-function check_for_access($is_private, $page, $action)
+function get_filter(string $name): callable
 {
-    if ($is_private) {
-        if (session_get('is_logged_in') === null) {
-            session_set('flash', 'Acceso restringido. Por favor, inicie sesión.');
-            redirect_to('/');
+    static $loaded_filters = [];
+
+    if (!isset($loaded_filters[$name])) {
+        $filter_file = PIN_PATH . 'libs' . DS . 'filters' . DS . $name . '.php';
+
+        if (!file_exists($filter_file)) {
+            throw new Exception("Filter '{$name}' not found at {$filter_file}", 500);
         }
-        if (!has_permission($page, $action)) {
-            session_set('flash', 'Acceso restringido. Sin permisos!');
-            redirect_to('/');
+
+        require_once $filter_file;
+
+        if (!function_exists($name)) {
+            throw new Exception("Filter function '{$name}()' is not defined", 500);
         }
+
+        $loaded_filters[$name] = $name; // Guarda la referencia de la función
     }
+
+    return $loaded_filters[$name];
 }
 
 // Enrutador principal (Evolución a POO)
 function route(string $url)
 {    
-    [$page, $action, $parameters, $config, $is_private] = resolve_route($url);
+    $route = resolve_route($url);
     
-    check_for_access($is_private, $page, $action);
+    // Aplicar filtros con cache estático de callables
+    foreach ($route['filters'] as $filter_name) {
+        $filter = get_filter($filter_name);
+        $filter($route);
+    }
 
-    $file = PIN_PATH . 'pages' . DS . ($is_private ? 'private' . DS : '') . $page . '.php';
+    
+    $file = PIN_PATH . 'pages' . DS . ($route['is_private'] ? 'private' . DS : '') . $route['page'] . '.php';
     if (!file_exists($file)) {
         throw new Exception("404 - El recurso solicitado no existe.", 404);
     }
 
     require_once $file;
-    $class_name = ucfirst($page) . 'Page';
+    $class_name = ucfirst($route['page']) . 'Page';
     if (!class_exists($class_name)) {
         throw new Exception("404 - El recurso solicitado no existe.", 404);
     }
     
     $page_object = new $class_name();
-    if (!method_exists($page_object, $action)) {
+    if (!method_exists($page_object, $route['action'])) {
         throw new Exception("404 - El recurso solicitado no existe.", 404);
     }
-    
+    $action = $route['action'];
+    $parameters = $route['parameters'];
+
+
     if (method_exists($page_object, 'page_initializer')) {
         $page_object->page_initializer();
     }

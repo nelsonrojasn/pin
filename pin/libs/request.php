@@ -68,30 +68,22 @@ function _sanitize($value, string $type = 'string')
         return array_map(fn($v) => _sanitize($v, $type), $value);
     }
 
-    switch ($type) {
-        case 'int':
-        case 'integer':
-            return (int)$value;
+    static $sanitizers;
+    $sanitizers ??= [
+        'int'     => fn($v) => (int)$v,
+        'integer' => fn($v) => (int)$v,
+        'float'   => fn($v) => (float)$v,
+        'decimal' => fn($v) => (float)$v,
+        'bool'    => fn($v) => filter_var($v, FILTER_VALIDATE_BOOLEAN),
+        'boolean' => fn($v) => filter_var($v, FILTER_VALIDATE_BOOLEAN),
+        'email'   => fn($v) => filter_var($v, FILTER_VALIDATE_EMAIL) ?: null,
+        'url'     => fn($v) => filter_var($v, FILTER_VALIDATE_URL) ?: null,
+        'string'  => fn($v) => str_replace("\0", '', trim((string)$v)),
+    ];
 
-        case 'float':
-        case 'decimal':
-            return (float)$value;
+    $handler = $sanitizers[$type] ?? $sanitizers['string'];
 
-        case 'bool':
-        case 'boolean':
-            return filter_var($value, FILTER_VALIDATE_BOOLEAN);
-
-        case 'email':
-            return filter_var($value, FILTER_VALIDATE_EMAIL) ? $value : null;
-
-        case 'url':
-            return filter_var($value, FILTER_VALIDATE_URL) ? $value : null;
-
-        case 'string':
-        default:
-            // Limpiamos espacios y eliminamos null bytes para evitar envenenamiento de strings
-            return str_replace(chr(0), '', trim((string)$value));
-    }
+    return $handler($value);
 }
 
 /**

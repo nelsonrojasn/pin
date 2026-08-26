@@ -145,40 +145,32 @@ function get_filter(string $name): callable
     return $loaded_filters[$name];
 }
 
-// Enrutador principal (Evolución a POO)
-function route(string $url)
-{    
-    $route = resolve_route($url);
-    
+function apply_filters($route) 
+{
     // Aplicar filtros con cache estático de callables
     foreach ($route['filters'] as $filter_name) {
         $filter = get_filter($filter_name);
         $filter($route);
     }
+}
 
+// Enrutador principal simplificado
+function route(string $url)
+{    
+    $route = resolve_route($url);
     
+    apply_filters($route);
+
     $file = PIN_PATH . 'pages' . DS . ($route['is_private'] ? 'private' . DS : '') . $route['page'] . '.php';
-    if (!file_exists($file)) {
-        throw new Exception("404 - El recurso solicitado no existe.", 404);
-    }
-
     require_once $file;
-    $class_name = ucfirst($route['page']) . 'Page';
-    if (!class_exists($class_name)) {
-        throw new Exception("404 - El recurso solicitado no existe.", 404);
-    }
-    
-    $page_object = new $class_name();
-    if (!method_exists($page_object, $route['action'])) {
-        throw new Exception("404 - El recurso solicitado no existe.", 404);
-    }
-    $action = $route['action'];
-    $parameters = $route['parameters'];
 
+    $class_name = ucfirst($route['page']) . 'Page';
+    $page_object = new $class_name();
 
     if (method_exists($page_object, 'page_initializer')) {
         $page_object->page_initializer();
     }
     
-    return $page_object->$action(...$parameters);
+    $action = $route['action'];
+    return $page_object->$action(...$route['parameters']);
 }

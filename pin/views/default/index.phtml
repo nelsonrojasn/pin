@@ -6,25 +6,6 @@
 <p><strong>Pin Zero</strong> es software real, sin capas de más. Una herramienta pensada para la resignificación del hardware antiguo y para quienes prefieren la potencia del código directo.</p>
 <p>Aquí no hay dependencias pesadas ni dramas; solo minimalismo puro y seguridad blindada para tus proyectos.</p>
 
-<?php if (!$db_exists): ?>
-    <div style="background: #fff3cd; color: #856404; padding: 1rem; border: 1px solid #ffeeba; border-radius: 4px; margin: 1rem 0;">
-        <h3>🚀 Configuración Inicial</h3>
-        <p>Parece que la base de datos aún no ha sido creada.</p>
-        
-        <?php if ($setup_allowed): ?>
-            <p>Todo está listo para comenzar:</p>
-            <a href="<?= url('setup') ?>" style="display: inline-block; padding: 0.5rem 1rem; background: #856404; color: white; text-decoration: none; border-radius: 4px;">
-                Ejecutar Instalador (Setup)
-            </a>
-        <?php else: ?>
-            <p style="font-size: 0.9rem;">
-                ⚠️ Para inicializar el sistema, por favor define <code>define('ALLOW_SETUP', true);</code> 
-                en tu archivo <code>settings.php</code>.
-            </p>
-        <?php endif; ?>
-    </div>
-<?php endif; ?>
-
 <p>¡A programar se ha dicho!</p>
 
 <?php load_partial("templates/footer")?>

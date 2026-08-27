@@ -1,0 +1,13 @@
+/* Custom Header Styling */
+.main-header {
+  display: flex; /* Activamos Flexbox */
+  justify-content: space-between; /* El "truco": empuja uno a cada extremo */
+  align-items: center; /* Alineación vertical automática perfecta */
+  padding: 1rem; /* Un poco de espaciado para que respire */
+}
+
+/* Opcional: Ajustar el h1 para que no use márgenes grandes */
+.main-header .site-branding h1 {
+  margin: 0;
+  font-size: 1.5rem; /* Ajusta el tamaño si lo quieres más pequeño que el del cuerpo */
+}
